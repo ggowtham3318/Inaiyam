@@ -53,5 +53,11 @@ major_version = 15
 [functions.review-photo]
 verify_jwt = true
 
+[functions.create-user]
+verify_jwt = true
+
+[functions.delete-user]
+verify_jwt = true
+
 [functions.send-sms]
 verify_jwt = false

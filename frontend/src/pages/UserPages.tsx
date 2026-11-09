@@ -7,6 +7,7 @@ import { ArrowLeft, CheckCircle2, Heart, MapPin, Send, SlidersHorizontal, UserRo
 import { useAuth } from '../app/AuthContext'
 import { Button, Card, EmptyState, Input, Modal, Select, Skeleton, Toast } from '../components/ui'
 import { getOwnProfile, getPhotoPreviewUrl, getProfileDetail, requireSupabase, searchProfiles, type Interest, type ProfileCursor, type PublicProfile } from '../lib/userData'
+import { indiaStatesAndTerritories } from '../lib/locations'
 import styles from './user-pages.module.css'
 
 function DataState({ loading, error, children }: { loading: boolean; error: string; children: React.ReactNode }) {
@@ -123,13 +124,6 @@ const profileSchema = z.object({
 })
 type ProfileForm = z.infer<typeof profileSchema>
 type Lookup = { id: string; code: string; name: string }
-const indiaStatesAndTerritories = [
-  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh',
-  'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland',
-  'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
-  'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir',
-  'Ladakh', 'Lakshadweep', 'Puducherry',
-]
 const maritalStatusLabels: Record<string, string> = {
   never_married: 'Single',
   divorced: 'Divorced',

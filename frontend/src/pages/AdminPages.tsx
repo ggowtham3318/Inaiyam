@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Check, Clock3, FileCheck2, RefreshCw, ShieldAlert, Users } from 'lucide-react'
-import { Button, Card, EmptyState, Input, Skeleton } from '../components/ui'
-import { completeDeletionRequest, getDeletionRequests, getAdminContactMessages, markContactMessageHandled, getAdminReports, getAdminStats, getAdminUsers, getCmsPages, getCmsStories, getPendingProfiles, saveCmsPage, saveCmsStory, setProfileStatus, updateReport, type AdminContactMessage, type AdminDeletionRequest, type AdminReport, type AdminStats, type AdminUser, type CmsPage, type CmsStory, type PendingProfile } from '../lib/adminData'
+import { ArrowUpRight, Check, CheckCircle2, Clock3, Eye, EyeOff, FileCheck2, Pencil, RefreshCw, ShieldAlert, Trash2, Users } from 'lucide-react'
+import { Button, Card, EmptyState, Input, Modal, Select, Skeleton } from '../components/ui'
+import { completeDeletionRequest, deleteAdminUser, getAdminUserProfile, getDeletionRequests, getAdminContactMessages, markContactMessageHandled, getAdminReports, getAdminStats, getAdminUsers, getCmsPages, getCmsStories, getPendingProfiles, saveCmsPage, saveCmsStory, setProfileStatus, updateAdminUserProfile, updateReport, type AdminContactMessage, type AdminDeletionRequest, type AdminReport, type AdminStats, type AdminUser, type AdminUserProfile, type CmsPage, type CmsStory, type PendingProfile } from '../lib/adminData'
 import { useAuth } from '../app/AuthContext'
+import { requireSupabase } from '../lib/userData'
+import { createIsolatedAuthClient } from '../lib/supabase'
+import { CONSENT_VERSION } from '../lib/consent'
 import styles from './admin-pages.module.css'
 
 function AdminState({ loading, error, children }: { loading: boolean; error: string; children: React.ReactNode }) {
@@ -25,9 +28,93 @@ function ChartCard({ title, value, label, gradient, color }: { title: string; va
 
 export function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUser[]>([]); const [query, setQuery] = useState(''); const [loading, setLoading] = useState(true); const [error, setError] = useState('')
-  useEffect(() => { void getAdminUsers().then(setUsers).catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to load users.')).finally(() => setLoading(false)) }, [])
+  const [editingUser, setEditingUser] = useState<AdminUserProfile | null>(null); const [deletingUser, setDeletingUser] = useState<AdminUser | null>(null); const [actionBusy, setActionBusy] = useState(false); const [actionError, setActionError] = useState('')
+  async function loadUsers() { setLoading(true); setError(''); try { setUsers(await getAdminUsers()) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load users.') } finally { setLoading(false) } }
+  useEffect(() => { void loadUsers() }, [])
+  async function editUser(user: AdminUser) { setActionError(''); try { setEditingUser(await getAdminUserProfile(user.user_id)) } catch (cause) { setActionError(cause instanceof Error ? cause.message : 'Unable to load this profile.') } }
+  async function saveUser() { if (!editingUser) return; setActionBusy(true); setActionError(''); try { await updateAdminUserProfile(editingUser); setEditingUser(null); await loadUsers() } catch (cause) { setActionError(cause instanceof Error ? cause.message : 'Unable to update this profile.') } finally { setActionBusy(false) } }
+  async function deleteUser() { if (!deletingUser) return; setActionBusy(true); setActionError(''); try { await deleteAdminUser(deletingUser.user_id); setDeletingUser(null); await loadUsers() } catch (cause) { setActionError(cause instanceof Error ? cause.message : 'Unable to delete this profile.') } finally { setActionBusy(false) } }
   const filtered = users.filter(user => `${user.email} ${user.status}`.toLowerCase().includes(query.toLowerCase()))
-  return <section className={styles.page}><span className={styles.eyebrow}>Community oversight</span><h1>Users</h1><div className={styles.toolbar}><Input aria-label="Search users" placeholder="Search email or status" value={query} onChange={event => setQuery(event.target.value)} /><Button variant="ghost" icon={<RefreshCw size={16} />} onClick={() => { setLoading(true); void getAdminUsers().then(setUsers).catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to refresh users.')).finally(() => setLoading(false)) }}>Refresh</Button></div><AdminState loading={loading} error={error}>{filtered.length ? <div className={styles.tableWrap}><table><thead><tr><th>Email</th><th>Status</th><th>Joined</th></tr></thead><tbody>{filtered.map(user => <tr key={user.user_id}><td>{user.email}</td><td><span className={styles.status}>{user.status.replace('_', ' ')}</span></td><td>{new Date(user.created_at).toLocaleDateString()}</td></tr>)}</tbody></table></div> : <Card><EmptyState title="No users match this search" /></Card>}</AdminState></section>
+  return <section className={styles.page}><span className={styles.eyebrow}>Community oversight</span><h1>Users</h1><AdminCreateUserForm onCreated={loadUsers} /><div className={styles.toolbar}><Input aria-label="Search users" placeholder="Search email or status" value={query} onChange={event => setQuery(event.target.value)} /><Button variant="ghost" icon={<RefreshCw size={16} />} onClick={() => void loadUsers()}>Refresh</Button></div><AdminState loading={loading} error={error}>{filtered.length ? <div className={styles.tableWrap}><table><thead><tr><th>Email</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>{filtered.map(user => <tr key={user.user_id}><td>{user.email}</td><td><span className={styles.status}>{user.status.replace('_', ' ')}</span></td><td>{new Date(user.created_at).toLocaleDateString()}</td><td><div className={styles.actions}><Button variant="ghost" icon={<Pencil size={14} />} onClick={() => void editUser(user)}>Edit</Button><Button variant="secondary" icon={<Trash2 size={14} />} onClick={() => { setActionError(''); setDeletingUser(user) }}>Delete</Button></div></td></tr>)}</tbody></table></div> : <Card><EmptyState title="No users match this search" /></Card>}</AdminState>
+    <Modal title={`Edit ${editingUser?.email ?? 'user'}`} open={Boolean(editingUser)} onClose={() => setEditingUser(null)}><div className={styles.profileForm}>{editingUser && <><div className={styles.inviteGrid}><Input label="Display name" value={editingUser.display_name ?? ''} onChange={event => setEditingUser({ ...editingUser, display_name: event.target.value })} /><Input label="Date of birth" type="date" value={editingUser.date_of_birth ?? ''} onChange={event => setEditingUser({ ...editingUser, date_of_birth: event.target.value || null })} /><Select label="Gender" value={editingUser.gender} onChange={event => setEditingUser({ ...editingUser, gender: event.target.value as AdminUserProfile['gender'] })}><option value="female">Woman</option><option value="male">Man</option><option value="other">Prefer to self-describe</option></Select><Input label="Mobile number" value={editingUser.mobile_number?.replace('+91', '') ?? ''} onChange={event => setEditingUser({ ...editingUser, mobile_number: event.target.value ? `+91${event.target.value.replace(/\D/g, '').slice(0, 10)}` : null })} /><Input label="City" value={editingUser.city ?? ''} onChange={event => setEditingUser({ ...editingUser, city: event.target.value })} /><Input label="State" value={editingUser.state ?? ''} onChange={event => setEditingUser({ ...editingUser, state: event.target.value })} /><Input label="Country" value={editingUser.country} onChange={event => setEditingUser({ ...editingUser, country: event.target.value })} /><Input label="Occupation" value={editingUser.occupation ?? ''} onChange={event => setEditingUser({ ...editingUser, occupation: event.target.value })} /></div><label className={styles.textareaLabel}>Full address<textarea rows={3} value={editingUser.full_address ?? ''} onChange={event => setEditingUser({ ...editingUser, full_address: event.target.value })} /></label><label className={styles.textareaLabel}>About me<textarea rows={4} value={editingUser.about_me ?? ''} onChange={event => setEditingUser({ ...editingUser, about_me: event.target.value })} /></label><label className={styles.textareaLabel}>Partner preferences<textarea rows={4} value={editingUser.partner_preferences} onChange={event => setEditingUser({ ...editingUser, partner_preferences: event.target.value })} /></label>{actionError && <p className={styles.error} role="alert">{actionError}</p>}<div className={styles.actions}><Button variant="secondary" onClick={() => setEditingUser(null)}>Cancel</Button><Button onClick={() => void saveUser()} disabled={actionBusy}>{actionBusy ? 'Saving…' : 'Save changes'}</Button></div></>}</div></Modal>
+    <Modal title="Permanently delete user?" open={Boolean(deletingUser)} onClose={() => setDeletingUser(null)}><p>This permanently deletes <strong>{deletingUser?.email}</strong>, their profile, and related account data. This action cannot be undone.</p>{actionError && <p className={styles.error} role="alert">{actionError}</p>}<div className={styles.actions}><Button variant="secondary" onClick={() => setDeletingUser(null)}>Cancel</Button><Button variant="primary" onClick={() => void deleteUser()} disabled={actionBusy}>{actionBusy ? 'Deleting…' : 'Delete permanently'}</Button></div></Modal>
+  </section>
+}
+
+type AdminProfileForm = { display_name: string; email: string; gender: string }
+
+function AdminCreateUserForm({ onCreated }: { onCreated: () => Promise<void> }) {
+  const [form, setForm] = useState<AdminProfileForm>({ display_name: '', email: '', gender: '' })
+  const [password, setPassword] = useState(''); const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false); const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [creating, setCreating] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('')
+  const [emailCode, setEmailCode] = useState(''); const [emailCodeSent, setEmailCodeSent] = useState(false); const [otpEmail, setOtpEmail] = useState(''); const [emailBusy, setEmailBusy] = useState(false); const [verifiedToken, setVerifiedToken] = useState(''); const [verifiedEmail, setVerifiedEmail] = useState('')
+  const [emailVerificationOpen, setEmailVerificationOpen] = useState(false)
+  function update<K extends keyof AdminProfileForm>(key: K, value: AdminProfileForm[K]) { setForm(current => ({ ...current, [key]: value })) }
+  function validateProfileForm() {
+    if (!form.display_name.trim() || form.display_name.trim().length > 100) return 'Enter a display name of 1 to 100 characters.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) || form.email.trim().length > 254) return 'Enter a valid email address.'
+    if (!form.gender || !['male', 'female', 'other'].includes(form.gender)) return 'Choose a profile gender.'
+    if (password.length < 8 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) return 'Password must be at least 8 characters and contain a lowercase letter, an uppercase letter, and a number.'
+    if (password !== confirmPassword) return 'Passwords do not match.'
+    return ''
+  }
+  async function sendEmailCode() {
+    const email = form.email.trim().toLowerCase()
+    setError(''); setNotice(''); setOtpEmail(email); setEmailCodeSent(false); setEmailVerificationOpen(true)
+    const profileError = validateProfileForm()
+    if (profileError) { setError(profileError); return }
+    setEmailBusy(true)
+    try {
+      const { data: { user: adminUser }, error: adminError } = await requireSupabase().auth.getUser()
+      if (adminError || !adminUser) throw new Error('Your admin session expired. Sign in again before creating a user.')
+      const { data, error: signupError } = await createIsolatedAuthClient().auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/login`, data: { display_name: form.display_name.trim(), admin_create_requested: true, admin_created_by: adminUser.id, privacy_policy_accepted: true, terms_accepted: true, policy_version: CONSENT_VERSION } } })
+      if (signupError) throw signupError
+      if (!data.user) throw new Error('Unable to create the account before sending its verification code.')
+      if (data.user?.identities?.length === 0) throw new Error('ACCOUNT_ALREADY_EXISTS')
+      setEmailCodeSent(true); setEmailCode(''); setVerifiedToken(''); setVerifiedEmail(''); setNotice(`A 6-digit code was sent to ${email}.`)
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message.toLowerCase() : ''
+      setError(message.includes('already') || message.includes('registered') || message.includes('account_already_exists')
+        ? 'An account already exists with this email.'
+        : message.includes('email') || message.includes('smtp') || message.includes('rate limit') || message.includes('too many')
+          ? 'The confirmation email could not be sent. Check Supabase Auth SMTP settings, email confirmation settings, and the recipient spam folder, then try again.'
+          : cause instanceof Error ? cause.message : 'Unable to send the verification code.')
+    } finally { setEmailBusy(false) }
+  }
+  async function verifyEmailCode() {
+    const email = form.email.trim().toLowerCase()
+    if (emailCode.length !== 6) { setError('Enter the 6-digit code from the email.'); return }
+    setEmailBusy(true); setError(''); setNotice('')
+    try {
+      const { data, error: verifyError } = await createIsolatedAuthClient().auth.verifyOtp({ email, token: emailCode, type: 'signup' })
+      if (verifyError) throw verifyError
+      if (!data.session?.access_token || !data.user?.email_confirmed_at) throw new Error('Email verification could not be confirmed. Request a new code and try again.')
+      setVerifiedToken(data.session.access_token); setVerifiedEmail(email); setEmailCodeSent(false); setEmailVerificationOpen(false); setNotice('Email address verified.')
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'That code is invalid or expired.') }
+    finally { setEmailBusy(false) }
+  }
+  async function submit(event: React.FormEvent) {
+    event.preventDefault(); setError(''); setNotice(''); setCreating(true)
+    try {
+      const profileError = validateProfileForm()
+      if (profileError) throw new Error(profileError)
+      if (!verifiedToken || verifiedEmail !== form.email.trim().toLowerCase()) throw new Error('Verify this email address before creating the user.')
+      const { data, error: inviteError } = await requireSupabase().functions.invoke('create-user', { body: { ...form, verification_token: verifiedToken } })
+      if (inviteError) throw inviteError
+      if (data?.error) throw new Error(data.error === 'USER_ALREADY_EXISTS' ? 'An account already exists with this email.' : data.error === 'INVALID_USER_DETAILS' ? 'Check the display name and gender.' : data.error === 'EMAIL_VERIFICATION_REQUIRED' ? 'Verify this email address again before creating the user.' : 'Unable to create this user.')
+      setNotice(data?.profile_saved === false ? `Email verified and account created for ${form.email.trim()}, but the profile basics could not be saved.` : `Email verified and account created for ${form.email.trim()}. The user can complete their profile after signing in.`)
+      setForm({ display_name: '', email: '', gender: '' })
+      setPassword(''); setConfirmPassword('')
+      setEmailCode(''); setEmailCodeSent(false); setOtpEmail(''); setVerifiedToken(''); setVerifiedEmail(''); setEmailVerificationOpen(false)
+      await onCreated()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to create this user.') }
+    finally { setCreating(false) }
+  }
+  return <Card className={styles.inviteCard}><h2>Create a user account</h2><p className={styles.muted}>Enter the email, password, display name, and gender. The user can complete the rest of their profile after signing in.</p><form className={styles.profileForm} onSubmit={event => void submit(event)}>
+    <section className={styles.profileSection}><h3>Account basics</h3><div className={styles.inviteGrid}><Input label="Display name" autoComplete="name" value={form.display_name} onChange={event => update('display_name', event.target.value)} required /><div className={styles.emailVerifyField}><Input label="Email address" type="email" autoComplete="email" value={form.email} onChange={event => { const nextEmail = event.target.value.trim().toLowerCase(); update('email', event.target.value); setError(''); if (verifiedEmail && nextEmail !== verifiedEmail) { setVerifiedEmail(''); setVerifiedToken('') } if (emailCodeSent && nextEmail !== otpEmail) { setEmailCodeSent(false); setOtpEmail(''); setEmailCode(''); setEmailVerificationOpen(false) } }} required />{verifiedToken && verifiedEmail && verifiedEmail === form.email.trim().toLowerCase() ? <Button type="button" variant="secondary" disabled icon={<CheckCircle2 size={16} />}>Verified</Button> : form.email.trim() ? <Button type="button" variant="secondary" onClick={() => void sendEmailCode()} disabled={emailBusy}>{emailBusy ? 'Sending…' : 'Verify'}</Button> : null}</div><label className={styles.passwordField}><span>Password</span><input type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} required /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button><small className={styles.fieldHint}>At least 8 characters with uppercase, lowercase, and number.</small></label><label className={styles.passwordField}><span>Confirm password</span><input type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required /><button type="button" aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'} onClick={() => setShowConfirmPassword(value => !value)}>{showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></label><Select label="Profile gender" value={form.gender} onChange={event => update('gender', event.target.value)} required><option value="" disabled>Choose gender</option><option value="female">Woman</option><option value="male">Man</option><option value="other">Prefer to self-describe</option></Select></div></section>
+    {error && !emailVerificationOpen && <p className={styles.error} role="alert">{error}</p>}{notice && <p className={styles.success} role="status">{notice}</p>}<div className={styles.actions}><Button type="submit" disabled={creating || !verifiedToken || verifiedEmail !== form.email.trim().toLowerCase()}>{creating ? 'Creating account…' : 'Create verified user'}</Button></div>
+  </form><Modal title="Verify email address" open={emailVerificationOpen} onClose={() => setEmailVerificationOpen(false)}><div className={styles.emailOtpModal}>{emailCodeSent ? <><p>Enter the 6-digit code sent to <strong>{otpEmail}</strong>.</p><Input label="Verification code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={emailCode} onChange={event => setEmailCode(event.target.value.replace(/\D/g, '').slice(0, 6))} /><div className={styles.actions}><Button type="button" onClick={() => void verifyEmailCode()} disabled={emailBusy || emailCode.length !== 6}>{emailBusy ? 'Checking…' : 'Verify code'}</Button><Button type="button" variant="secondary" onClick={() => void sendEmailCode()} disabled={emailBusy}>{emailBusy ? 'Sending…' : 'Resend code'}</Button></div></> : <p>{emailBusy ? `Sending a verification code to ${otpEmail}…` : `We could not send a code to ${otpEmail}.`}</p>}{error && <p className={styles.error} role="alert">{error}</p>}</div></Modal></Card>
 }
 
 export function AdminApprovalsPage() {

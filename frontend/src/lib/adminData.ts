@@ -7,13 +7,29 @@ export type AdminStats = {
 }
 
 export type AdminUser = { user_id: string; email: string; status: string; created_at: string }
+export type AdminUserProfile = {
+  profile_id: string
+  user_id: string
+  email: string
+  display_name: string | null
+  date_of_birth: string | null
+  gender: 'male' | 'female' | 'other'
+  marital_status_id: string | null
+  mobile_number: string | null
+  city: string | null
+  state: string | null
+  country: string
+  occupation: string | null
+  full_address: string | null
+  about_me: string | null
+  partner_preferences: string
+}
 export type PendingProfile = { id: string; user_id: string; display_name: string | null; status: string; city: string | null; created_at: string }
 export type AdminReport = { id: string; reporter_user_id: string; reported_user_id: string; category: string; description: string; status: string; resolution_notes: string | null; created_at: string }
 export type AdminDeletionRequest = { id: string; user_id: string; status: string; reason: string | null; requested_at: string; completed_at: string | null }
 export type AdminContactMessage = { id: string; name: string; email: string; message: string; created_at: string; handled_at: string | null }
 export type CmsPage = { id: string; slug: string; title: string; content: string; status: 'draft' | 'published' | 'archived'; updated_at: string }
 export type CmsStory = { id: string; title: string; story: string; image_path: string | null; is_published: boolean; updated_at: string }
-
 export async function getAdminStats() {
   const { data, error } = await requireSupabase().rpc('admin_dashboard_stats')
   if (error) throw error
@@ -24,6 +40,53 @@ export async function getAdminUsers() {
   const { data, error } = await requireSupabase().rpc('admin_list_users')
   if (error) throw error
   return (data ?? []) as AdminUser[]
+}
+
+export async function getAdminUserProfile(userId: string) {
+  const { data, error } = await requireSupabase().rpc('admin_get_user_profile', { p_user_id: userId })
+  if (error) throw error
+  const profile = Array.isArray(data) ? data[0] : data
+  if (!profile) throw new Error('User profile not found.')
+  return profile as AdminUserProfile
+}
+
+export async function updateAdminUserProfile(profile: AdminUserProfile) {
+  const { error } = await requireSupabase().rpc('admin_update_user_profile', {
+    p_user_id: profile.user_id,
+    p_display_name: profile.display_name,
+    p_date_of_birth: profile.date_of_birth,
+    p_gender: profile.gender,
+    p_marital_status_id: profile.marital_status_id,
+    p_mobile_number: profile.mobile_number,
+    p_city: profile.city,
+    p_state: profile.state,
+    p_country: profile.country,
+    p_occupation: profile.occupation,
+    p_full_address: profile.full_address,
+    p_about_me: profile.about_me,
+    p_partner_preferences: profile.partner_preferences,
+  })
+  if (error) throw error
+}
+
+export async function deleteAdminUser(userId: string) {
+  const { data, error } = await requireSupabase().functions.invoke('delete-user', { body: { user_id: userId } })
+  if (error) {
+    const context = (error as Error & { context?: Response }).context
+    if (context) {
+      try {
+        const body = await context.clone().json() as { error?: string }
+        if (body.error === 'ORIGIN_NOT_ALLOWED') throw new Error('This website URL is not allowed by the delete-user function. Add the current frontend URL to APP_ALLOWED_ORIGINS.')
+        if (body.error === 'FUNCTION_NOT_CONFIGURED') throw new Error('The delete-user function is missing its Supabase configuration. Deploy it and configure its secrets.')
+        if (body.error === 'ADMIN_REQUIRED') throw new Error('Your session is not authorized to permanently delete users.')
+        if (body.error === 'USER_DELETE_FAILED') throw new Error('Supabase could not permanently delete this account. Check the Edge Function logs.')
+      } catch (cause) {
+        if (cause instanceof Error && cause.message !== error.message) throw cause
+      }
+    }
+    throw new Error(`Delete request failed: ${error.message}. Confirm that the delete-user Edge Function is deployed.`)
+  }
+  if (data?.error) throw new Error(data.error === 'USER_NOT_FOUND' ? 'User account not found.' : data.error === 'CANNOT_DELETE_ADMIN' ? 'Administrator accounts cannot be deleted here.' : 'Unable to permanently delete this account.')
 }
 
 export async function getPendingProfiles() {

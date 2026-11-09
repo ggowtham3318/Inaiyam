@@ -26,3 +26,11 @@ export const supabase = supabaseUrl && supabaseAnonKey
       },
     })
   : null
+
+export function createIsolatedAuthClient() {
+  if (!supabaseUrl || !supabaseAnonKey) throw new Error('Supabase is not configured.')
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    db: { schema: 'app' },
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  })
+}

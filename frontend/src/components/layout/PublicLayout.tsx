@@ -9,8 +9,7 @@ import { useLocation } from 'react-router-dom'
 import styles from './layout.module.css'
 
 export function BrandMark() {
-  const mark = <><span className={styles.brandIcon} aria-hidden="true"><img className={styles.brandEmblem} src="/inaiyam-logo.png" alt="" /></span><span><strong>{BRAND_NAME}</strong></span></>
-  return <div className={styles.brand} role="img" aria-label={BRAND_NAME}>{mark}</div>
+  return <div className={styles.brand}><img className={styles.brandLogo} src="/inaiyam-brand-logo.jpg" alt={BRAND_NAME} /></div>
 }
 
 export function PublicLayout() {
