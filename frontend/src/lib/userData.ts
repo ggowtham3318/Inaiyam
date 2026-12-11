@@ -26,6 +26,7 @@ export type Interest = {
   status: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'expired'
   message: string | null
   created_at: string
+  member_name: string | null
 }
 
 export function requireSupabase() {

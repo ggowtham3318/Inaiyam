@@ -162,7 +162,7 @@ export function ProfileDetailPage() {
   }
   const canSubmitReport = reportDescription.trim().length >= 10 && reportDescription.trim().length <= 1000
   const safetyTitle = safetyAction === 'report' ? 'Report this profile?' : 'Block this profile?'
-  return <section><Link className={styles.backLink} to="/app/search"><ArrowLeft size={16} />Back to search</Link><DataState loading={loading} error={error}>{profile && <div className={styles.detailGrid}><div className={styles.detailPhoto}><ProfilePhoto profileId={profile.id} /></div><Card><span className={styles.eyebrow}>Profile</span><h1>{profile.display_name || 'Inaiyam member'}</h1><div className={styles.detailFacts}>{profile.age && <span>{profile.age} years</span>}{profile.city && <span><MapPin size={15} />{profile.city}</span>}{profile.education_name && <span>{profile.education_name}</span>}</div><p>{profile.about_me || 'This member is building their story on Inaiyam Matrimony.'}</p><div className={styles.formActions}><Button icon={<Heart size={16} />} onClick={() => void shortlist()}>Shortlist</Button><Button variant="secondary" icon={<Send size={16} />} onClick={() => { setActionError(''); setModalOpen(true) }}>Send interest</Button></div><div className={styles.safetyActions}><button type="button" onClick={() => { setActionError(''); setSafetyAction('report') }}>Report profile</button><button type="button" onClick={() => { setActionError(''); setSafetyAction('block') }}>Block profile</button></div>{notice && <p className={styles.success} role="status">{notice}</p>}{!modalOpen && actionError && <p className={styles.error} role="alert">{actionError}</p>}</Card></div>}</DataState>{modalOpen && profile && <div className={styles.inlineModal}><Card><h2>Send a kind first message</h2>{actionError && <p className={styles.error} role="alert">{actionError}</p>}<Input label="Optional message" placeholder="A simple hello goes a long way." maxLength={500} disabled={sending} value={message} onChange={event => setMessage(event.target.value)} /><div className={styles.formActions}><Button onClick={() => void sendInterest()} disabled={sending}>{sending ? 'Sending' : 'Send interest'}</Button><Button variant="ghost" disabled={sending} onClick={() => { setModalOpen(false); setActionError('') }}>Cancel</Button></div></Card></div>}<Modal title={safetyTitle} open={Boolean(safetyAction)} onClose={() => !safetyBusy && setSafetyAction(null)}><div className={styles.safetyDialog}>{safetyAction === 'report' ? <><p>Choose the closest reason and add enough detail for our team to review it.</p><Select label="Report reason" value={reportCategory} onChange={event => setReportCategory(event.target.value)}><option value="fake_profile">Fake or misleading profile</option><option value="harassment">Harassment</option><option value="scam">Scam or suspicious behavior</option><option value="inappropriate_content">Inappropriate content</option><option value="underage">Underage user</option><option value="other">Other</option></Select><label className={styles.textareaLabel}>Details<textarea rows={4} maxLength={1000} value={reportDescription} onChange={event => setReportDescription(event.target.value)} placeholder="Describe what concerned you (10–1,000 characters)." /></label><small>{reportDescription.trim().length}/1,000 characters</small></> : <><p>Blocking hides each other’s profiles from search and profile details and stops further interactions.</p><Select label="Reason for blocking" value={blockReason} onChange={event => setBlockReason(event.target.value)}><option>Safety concern</option><option>Unwanted contact</option><option>Inappropriate behavior</option><option>Other</option></Select><p className={styles.muted}>You can continue using Inaiyam. This profile will no longer be available to you.</p></>}{actionError && <p className={styles.error} role="alert">{actionError}</p>}<div className={styles.formActions}><Button variant="secondary" onClick={() => setSafetyAction(null)} disabled={safetyBusy}>Cancel</Button><Button onClick={() => void submitSafetyAction()} disabled={safetyBusy || (safetyAction === 'report' && !canSubmitReport)}>{safetyBusy ? 'Submitting…' : safetyAction === 'report' ? 'Send report' : 'Confirm block'}</Button></div></div></Modal></section>
+  return <section><Link className={styles.backLink} to="/app/search"><ArrowLeft size={16} />Back to search</Link><DataState loading={loading} error={error}>{profile && <div className={styles.detailGrid}><div className={styles.detailPhoto}><ProfilePhoto profileId={profile.id} /></div><Card><span className={styles.eyebrow}>Profile</span><h1>{profile.display_name || 'Inaiyam member'}</h1><div className={styles.detailFacts}>{profile.age && <span>{profile.age} years</span>}{profile.city && <span><MapPin size={15} />{profile.city}</span>}{profile.education_name && <span>{profile.education_name}</span>}</div><p>{profile.about_me || 'This member is building their story on Inaiyam Matrimony.'}</p><div className={styles.formActions}><Button icon={<Heart size={16} />} onClick={() => void shortlist()}>Shortlist</Button><Button variant="secondary" icon={<Send size={16} />} onClick={() => { setActionError(''); setModalOpen(true) }}>Send interest</Button></div><div className={styles.safetyActions}><button type="button" onClick={() => { setActionError(''); setSafetyAction('report') }}>Report profile</button><button type="button" onClick={() => { setActionError(''); setSafetyAction('block') }}>Block profile</button></div>{notice && <p className={styles.success} role="status">{notice}</p>}{!modalOpen && actionError && <p className={styles.error} role="alert">{actionError}</p>}</Card></div>}</DataState>{modalOpen && profile && <div className={styles.inlineModal}><Card><h2>Send a kind first message</h2><p>If this member accepts, they can view the details on your profile, including your saved mobile number and address.</p>{actionError && <p className={styles.error} role="alert">{actionError}</p>}<Input label="Optional message" placeholder="A simple hello goes a long way." maxLength={500} disabled={sending} value={message} onChange={event => setMessage(event.target.value)} /><div className={styles.formActions}><Button onClick={() => void sendInterest()} disabled={sending}>{sending ? 'Sending' : 'Send interest'}</Button><Button variant="ghost" disabled={sending} onClick={() => { setModalOpen(false); setActionError('') }}>Cancel</Button></div></Card></div>}<Modal title={safetyTitle} open={Boolean(safetyAction)} onClose={() => !safetyBusy && setSafetyAction(null)}><div className={styles.safetyDialog}>{safetyAction === 'report' ? <><p>Choose the closest reason and add enough detail for our team to review it.</p><Select label="Report reason" value={reportCategory} onChange={event => setReportCategory(event.target.value)}><option value="fake_profile">Fake or misleading profile</option><option value="harassment">Harassment</option><option value="scam">Scam or suspicious behavior</option><option value="inappropriate_content">Inappropriate content</option><option value="underage">Underage user</option><option value="other">Other</option></Select><label className={styles.textareaLabel}>Details<textarea rows={4} maxLength={1000} value={reportDescription} onChange={event => setReportDescription(event.target.value)} placeholder="Describe what concerned you (10–1,000 characters)." /></label><small>{reportDescription.trim().length}/1,000 characters</small></> : <><p>Blocking hides each other’s profiles from search and profile details and stops further interactions.</p><Select label="Reason for blocking" value={blockReason} onChange={event => setBlockReason(event.target.value)}><option>Safety concern</option><option>Unwanted contact</option><option>Inappropriate behavior</option><option>Other</option></Select><p className={styles.muted}>You can continue using Inaiyam. This profile will no longer be available to you.</p></>}{actionError && <p className={styles.error} role="alert">{actionError}</p>}<div className={styles.formActions}><Button variant="secondary" onClick={() => setSafetyAction(null)} disabled={safetyBusy}>Cancel</Button><Button onClick={() => void submitSafetyAction()} disabled={safetyBusy || (safetyAction === 'report' && !canSubmitReport)}>{safetyBusy ? 'Submitting…' : safetyAction === 'report' ? 'Send report' : 'Confirm block'}</Button></div></div></Modal></section>
 }
 
 export function ShortlistPage() {
@@ -178,6 +178,70 @@ export function ShortlistPage() {
   return <section><span className={styles.eyebrow}>Saved with intention</span><h1>Your shortlist</h1><p className={styles.lead}>Keep the profiles you would like to revisit.</p><DataState loading={loading} error={error}>{profiles.length ? <div className={styles.profileGrid}>{profiles.map(profile => <ProfileCard key={profile.id} profile={profile} shortlisted onShortlist={() => void removeFromShortlist(profile.id)} />)}</div> : <Card><EmptyState title="Your shortlist is waiting"><p>When a profile feels worth a second look, save it here.</p><Link to="/app/search">Explore profiles</Link></EmptyState></Card>}</DataState></section>
 }
 
+const acceptedProfileFields = {
+  age: 'Age',
+  gender: 'Gender',
+  marital_status: 'Marital status',
+  height_cm: 'Height (cm)',
+  mother_tongue: 'Mother tongue',
+  religion: 'Religion',
+  caste: 'Caste',
+  education: 'Education',
+  occupation: 'Occupation',
+  city: 'City',
+  state: 'State',
+  country: 'Country',
+  mobile_number: 'Mobile number',
+  full_address: 'Full address',
+  about_me: 'About me',
+  partner_preferences: 'Partner preferences',
+}
+
+type AcceptedProfile = { id: string; display_name: string | null } &
+  Record<keyof typeof acceptedProfileFields, string | number | null>
+
+function AcceptedProfileDialog({ interestId, onClose }: { interestId: string; onClose: () => void }) {
+  const [profile, setProfile] = useState<AcceptedProfile | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    async function loadProfile() {
+      try {
+        const { data, error: profileError } = await requireSupabase()
+          .rpc('get_accepted_interest_profile', { p_interest_id: interestId }).maybeSingle()
+        if (profileError) throw profileError
+        if (active) setProfile(data as AcceptedProfile | null)
+      } catch {
+        if (active) setError('Unable to load this profile. Please try again.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    void loadProfile()
+    return () => { active = false }
+  }, [interestId])
+
+  return (
+    <Modal title={profile?.display_name || 'Full profile'} open scrollable onClose={onClose}>
+      {loading && <Skeleton height={160} />}
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {!loading && !error && !profile && <p>This profile is no longer available.</p>}
+      {profile && <>
+        <div className={styles.profileImage}><ProfilePhoto profileId={profile.id} /></div>
+        <dl className={`${styles.twoCol} ${styles.profileValues}`}>
+          {(Object.keys(acceptedProfileFields) as (keyof typeof acceptedProfileFields)[]).map(field => {
+            const value = profile[field]
+            if (value == null || value === '') return null
+            return <div key={field}><dt>{acceptedProfileFields[field]}</dt><dd>{value}</dd></div>
+          })}
+        </dl>
+      </>}
+    </Modal>
+  )
+}
+
 export function InterestsPage() {
   const { user } = useAuth()
   const userId = user?.id
@@ -190,11 +254,12 @@ export function InterestsPage() {
   const [actionError, setActionError] = useState('')
   const [pending, setPending] = useState<{ id: string; status: 'accepted' | 'declined' | 'withdrawn' } | null>(null)
   const [celebrationId, setCelebrationId] = useState('')
+  const [profileInterestId, setProfileInterestId] = useState('')
 
   const load = useCallback(async () => {
     if (!userId) return
     try {
-      const { data, error: listError } = await requireSupabase().from('interests').select('*').or(`sender_user_id.eq.${userId},receiver_user_id.eq.${userId}`).order('created_at', { ascending: false })
+      const { data, error: listError } = await requireSupabase().rpc('list_my_interests')
       if (listError) throw listError
       setInterests((data ?? []) as Interest[])
     } catch (cause) {
@@ -248,8 +313,8 @@ export function InterestsPage() {
               <Sparkles className={styles.celebrationSpark} size={16} />
               <span className={styles.celebrationBurst}><i /><i /><i /><i /></span>
             </span>
-            <div><strong>Interest accepted!</strong><p>You both showed interest in each other.</p></div>
-            <Button type="button" variant="secondary" onClick={() => showTab('accepted')}>View accepted</Button>
+            <div><strong>Interest accepted!</strong><p>You can now view the member’s full profile.</p></div>
+            <Button type="button" variant="secondary" onClick={() => setProfileInterestId(celebrationId)}>View full profile</Button>
           </div>
         )}
       </div>
@@ -259,11 +324,19 @@ export function InterestsPage() {
             {visible.map(item => (
               <Card className={item.id === celebrationId ? `${styles.interestCard} ${styles.justAccepted}` : styles.interestCard} key={item.id}>
                 <div>
-                  <strong>{item.receiver_user_id === userId ? 'Someone is interested in you' : 'Interest sent'}</strong>
+                  <strong>{item.receiver_user_id === userId
+                    ? item.member_name ? `Interest from ${item.member_name}` : 'Interest from an Inaiyam member'
+                    : item.member_name ? `Interest sent to ${item.member_name}` : 'Interest sent'}</strong>
                   <p>{item.message || 'A new beginning starts with a hello.'}</p>
+                  {item.status === 'pending' && item.receiver_user_id === userId && (
+                    <p>Accept to view this member’s full profile.</p>
+                  )}
                   <small>{new Date(item.created_at).toLocaleDateString()}</small>
                 </div>
                 {item.status === 'accepted' && <Badge>Accepted</Badge>}
+                {item.status === 'accepted' && item.receiver_user_id === userId && (
+                  <Button type="button" variant="secondary" onClick={() => setProfileInterestId(item.id)}>View full profile</Button>
+                )}
                 {item.status === 'declined' && <span className={styles.interestStatus}>Declined</span>}
                 {item.status === 'withdrawn' && <span className={styles.interestStatus}>Withdrawn</span>}
                 {item.status === 'pending' && item.receiver_user_id === userId && (
@@ -283,6 +356,7 @@ export function InterestsPage() {
         )}
       </DataState>
       {actionError && <p className={styles.error} role="alert">{actionError}</p>}
+      {profileInterestId && userId && <AcceptedProfileDialog key={`${userId}:${profileInterestId}`} interestId={profileInterestId} onClose={() => setProfileInterestId('')} />}
     </section>
   )
 }

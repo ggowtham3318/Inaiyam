@@ -367,6 +367,13 @@ try {
   Check "administrator removes member photo" ((Call-Api "POST" "/rest/v1/rpc/remove_profile_photo" $adminToken $removePayload).Status -eq 200)
   Check "administrator deletes photo file" ((Storage-Call "DELETE" "photos-approved/$photoPath" $adminToken $null "image/jpeg") -eq 200)
   Check "cross-user horoscope read rejected" ((Storage-Call "GET" "horoscopes-private/$($users["userA"].Id)/missing.jpg" $users["userB"].Token $null "image/jpeg") -ge 400)
+  $deletedUserId = $users["userA"].Id
+  $deleteResult = Call-Api "POST" "/functions/v1/delete-user" $adminToken @{ user_id = $deletedUserId } $null
+  Check "administrator can permanently delete a member who has audit history" ($deleteResult.Status -eq 200 -and $deleteResult.Data.ok -eq $true)
+  $deletedAccount = Call-Api "GET" "/auth/v1/admin/users/$deletedUserId" $serviceKey $null $null
+  Check "deleted member is removed from Auth" ($deletedAccount.Status -eq 404)
+  $remainingAudit = Call-Api "GET" "/rest/v1/audit_logs?actor_user_id=eq.$deletedUserId&action=eq.block_user&select=id" $adminToken $null
+  Check "permanent deletion preserves the member's audit record" ($remainingAudit.Status -eq 200 -and @($remainingAudit.Data).Count -gt 0)
   Remove-Item -LiteralPath $small, $text, $large -Force
 }
 finally {

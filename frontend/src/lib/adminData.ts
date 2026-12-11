@@ -62,24 +62,30 @@ export async function updateAdminUserProfile(profile: AdminUserProfile) {
   if (error) throw error
 }
 
+const deleteUserErrors: Record<string, string> = {
+  AUTH_REQUIRED: 'Your session has expired. Sign in and try again.',
+  ADMIN_REQUIRED: 'Your session is not authorized to permanently delete users.',
+  CANNOT_DELETE_ADMIN: 'Your own account and staff accounts cannot be deleted here.',
+  USER_NOT_FOUND: 'This account no longer exists. Refresh the users list.',
+  USER_LOOKUP_FAILED: 'Supabase could not verify this account. Please try again.',
+  USER_DELETE_FAILED: 'Supabase could not permanently delete this account. Check the delete-user and database logs.',
+  ORIGIN_NOT_ALLOWED: 'This website URL is not allowed by the delete-user function.',
+  FUNCTION_NOT_CONFIGURED: 'The delete-user function is missing its Supabase configuration.',
+  NOT_FOUND: 'The delete-user function was not found in this Supabase project.',
+}
+
 export async function deleteAdminUser(userId: string) {
   const { data, error } = await requireSupabase().functions.invoke('delete-user', { body: { user_id: userId } })
   if (error) {
     const context = (error as Error & { context?: Response }).context
-    if (context) {
-      try {
-        const body = await context.clone().json() as { error?: string }
-        if (body.error === 'ORIGIN_NOT_ALLOWED') throw new Error('This website URL is not allowed by the delete-user function. Add the current frontend URL to APP_ALLOWED_ORIGINS.')
-        if (body.error === 'FUNCTION_NOT_CONFIGURED') throw new Error('The delete-user function is missing its Supabase configuration. Deploy it and configure its secrets.')
-        if (body.error === 'ADMIN_REQUIRED') throw new Error('Your session is not authorized to permanently delete users.')
-        if (body.error === 'USER_DELETE_FAILED') throw new Error('Supabase could not permanently delete this account. Check the Edge Function logs.')
-      } catch (cause) {
-        if (cause instanceof Error && cause.message !== error.message) throw cause
-      }
+    if (context instanceof Response) {
+      const body = await context.clone().json().catch(() => null) as { error?: string; code?: string } | null
+      const code = body?.error ?? body?.code
+      throw new Error((code && deleteUserErrors[code]) || `The delete request failed (HTTP ${context.status}). Please try again.`)
     }
-    throw new Error(`Delete request failed: ${error.message}. Confirm that the delete-user Edge Function is deployed.`)
+    throw new Error(`Delete request failed: ${error.message}`)
   }
-  if (data?.error) throw new Error(data.error === 'USER_NOT_FOUND' ? 'User account not found.' : data.error === 'CANNOT_DELETE_ADMIN' ? 'Administrator accounts cannot be deleted here.' : 'Unable to permanently delete this account.')
+  if (data?.error) throw new Error(deleteUserErrors[data.error] ?? 'Unable to permanently delete this account.')
 }
 
 export async function setProfileStatus(profileId: string, status: 'approved' | 'rejected' | 'suspended' | 'deleted', reason?: string) {
