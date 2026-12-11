@@ -7,40 +7,43 @@ All examples assume:
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 ```
 
-Profiles must be approved before a user can search, send interests, or view another
-user's contact details. Draft, rejected, suspended, and deleted profiles are excluded
-from public views and search.
+Signed-in members can search and view published profiles even while their own
+profile is a draft. The Everyone filter includes all genders. Draft, rejected,
+suspended, and deleted profiles stay out of search results. Contact access has
+separate eligibility rules.
 
 ## Auth
 
-Use Supabase Auth email/password methods. Local seed users are development-only.
+Members sign in with their email and password. An authenticated administrator creates
+member accounts with `admin-create-user` and changes member passwords with
+`admin-set-password`. Administrators run both operations from **Admin / Users**.
 
 ```ts
-await supabase.auth.signUp({
-  email,
-  password,
-  options: {
-    data: {
-      privacy_policy_accepted: true,
-      terms_accepted: true,
-      policy_version: 'v1',
-    },
-  },
-})
 await supabase.auth.signInWithPassword({ email, password })
+const details = new FormData()
+details.set('details', JSON.stringify({ email, password, profile }))
+if (photo) details.set('photo', photo)
+await supabase.functions.invoke('admin-create-user', { body: details })
+await supabase.functions.invoke('admin-set-password', {
+  body: { user_id, password: newPassword },
+})
 ```
 
-The `auth.users` trigger requires both consent flags and policy version `v1`. It writes
-both consent records server-side; browsers cannot insert or mutate those records.
+Both functions verify the caller's session and administrator role. They use the
+service-role key inside the Edge Runtime. **Create user** collects sign-in
+credentials and the full profile before submission. The function confirms the
+account, saves the draft and preferences, and attaches an optional photo before
+returning success. It cleans up the new account and file when provisioning fails.
+Migration 032 is required for the photo action. **Edit profile** changes the
+profile of an existing member. Share sign-in details directly with the member.
 
-Production email confirmation must be enabled.
-
-The first-step signup form also sends `display_name`, `profile_for`, `gender`, and
-`date_of_birth` in auth user metadata. Migration `017_signup_profile_basics.sql`
-persists these values to the owner profile when the auth user is created. Apply that
-migration before deploying the updated signup UI. Phone OTP signup/login and phone
-verification use the Auth SMS hook and the `send-sms` Edge Function. Phone OTP login
-is limited to password reset; normal login remains email/password.
+`admin-set-password` returns `{ ok: true }` after replacing a member password. A
+database guard rejects direct member password updates and requires a fresh
+server-controlled marker in the same transaction as the password change. Staff
+targets are restricted to system operators. An operator using the trusted
+server-side Auth Admin API must send a new UUID as
+`app_metadata.portal_password_change_id` with the password in the same request.
+App metadata is managed by trusted server clients. Recovery mail remains disabled.
 
 ## Public views and RPCs
 
@@ -90,12 +93,13 @@ const { data, error } = await supabase.rpc('search_profiles', {
 
 ## Profiles
 
-Read the owner's private profile through the `profiles` table using the `app` schema.
-Owners may edit ordinary profile fields. Status, moderation timestamps, deletion,
-and identity fields are server-controlled. Submit a profile with:
+Members read their own profile, partner preferences and photos using the `app` schema.
+Administrators edit details and preferences in **Admin / Users / Edit profile**
+through `admin_update_user_profile`. Administrators publish complete profiles from
+the same editor. Migration 033 enables publishing directly from a draft.
 
 ```ts
-await supabase.rpc('submit_profile_for_review', { p_profile_id: profileId })
+await supabase.rpc('admin_set_profile_status', { p_profile_id: profileId, p_status: 'approved' })
 ```
 
 Soft deletion is performed by staff through `admin_set_profile_status` with
@@ -105,9 +109,9 @@ Soft deletion is performed by staff through `admin_set_profile_status` with
 
 ### `send_interest(p_receiver_profile_id, p_message)`
 
-Creates an interest with `sender_user_id = auth.uid()`. The target is supplied as a
-public profile ID and resolved server-side. Both profiles must be approved and
-non-deleted. Self-interests, blocked pairs, duplicate open interests, messages over
+Creates an interest with `sender_user_id = auth.uid()`. A member can send an
+interest before their own profile is published. The target is supplied as a
+published profile ID and resolved server-side. Self-interests, blocked pairs, duplicate open interests, messages over
 500 characters, and requests above the daily cap fail.
 
 ```ts
@@ -156,7 +160,7 @@ const { data, error } = await supabase.rpc('get_contact_details', {
 
 | Bucket | Access |
 |---|---|
-| `photos-pending` | Owner uploads under `{user_id}/`; owner/staff read according to moderation state |
+| `photos-pending` | Existing files remain available according to moderation rules |
 | `photos-approved` | Staff writes; approved linked photos are readable to authenticated users |
 | `horoscopes-private` | Owner and staff only |
 | `cms-assets` | Staff only |
@@ -169,12 +173,13 @@ server-side as a function secret only; never expose it as a `VITE_*` variable.
 
 ```ts
 await supabase.storage
-  .from('photos-pending')
-  .upload(`${user.id}/photo.jpg`, file, { contentType: 'image/jpeg' })
+  .from('photos-approved')
+  .upload(`${memberId}/photo.jpg`, file, { contentType: 'image/jpeg' })
 ```
 
-After creating the matching `profile_photos` row through `add_profile_photo`, the owner
-and authorized staff create short-lived signed URLs for private previews. Staff review
+Administrators attach the uploaded file with `add_profile_photo` and remove it with
+`remove_profile_photo`. The owner and authorized staff use short-lived signed URLs
+for private previews. Review of existing pending uploads
 must call the `review-photo` Edge Function with `{ photo_id, status, reason? }`; it
 validates staff access and pending state, copies approval into an owner-derived path,
 updates the row through `admin_review_photo`, then removes the pending object. Do not
@@ -231,16 +236,3 @@ RPCs return explicit database errors such as `AUTH_REQUIRED`,
 `APPROVED_PROFILE_REQUIRED`, `CONTACT_NOT_AVAILABLE`, `INTEREST_NOT_FOUND`, and
 `STAFF_REQUIRED`. The frontend should display a user-safe message and log the
 operation context without logging contact data or access tokens.
-
-## OTP verification and recovery
-
-Email and phone verification are currently non-blocking. Signup proceeds to profile completion without an OTP; verification badges still reflect Auth confirmation timestamps. OTP resend is limited to once every 30 seconds when verification is enabled. `app.is_fully_verified()` currently allows any authenticated user so interactions, profile submission, and contact access remain available. Public profile search/detail rows expose only `email_verified` and `phone_verified` booleans.
-
-Login never sends an SMS automatically. Password reset supports email recovery OTP and phone SMS OTP. Reset requests always return the same generic confirmation message. The SMS hook requires `SEND_SMS_HOOK_SECRET`; configure `MSG91_AUTH_KEY` and the DLT-approved `MSG91_TEMPLATE_ID` for delivery. `MOCK_SMS=true` is for local builds only.
-
-Local Auth test OTP: `+919876543210` / `123456`. Confirmation and recovery email templates display `{{ .Token }}`. The local Inbucket UI is at http://localhost:54324.
-
-For local startup, keep `SEND_SMS_HOOK_SECRET` in the ignored project `.env` file in
-`v1,whsec_<base64>` format (generate with `openssl rand -base64 32`). Configure the
-same value in the Edge Function environment; `send-sms` strips the version prefix
-before passing the key to `standardwebhooks`.

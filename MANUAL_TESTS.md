@@ -1,18 +1,29 @@
 # Manual test script
 
-Run these checks against a **local Supabase project** after applying the repository migrations through `016_consent_version_v1.sql` and starting the frontend with the local Supabase URL and anon key. Use synthetic accounts and profile data. Do not run `seed.sql` against a remote project.
+Run these checks against a **local Supabase project** after applying all repository migrations and starting the frontend with the local Supabase URL and anon key. Use synthetic accounts and profile data. Do not run `seed.sql` against a remote project.
 
 ## Authentication and consent
 
-1. With local email confirmation disabled, register a synthetic account and verify it reaches the member area.
-2. With email confirmation enabled in a non-production test project, register another account, confirm the emailed link, and verify login succeeds only after confirmation.
-3. From Login, open **Forgot your password?**, request a reset link, open it in the same browser, set and confirm a new password, then log in with it.
-4. Try an expired or reused reset link and verify the error state offers a way to request another link.
-5. Verify the signup consent checkboxes link to Privacy and Terms and record consent version `v1`.
+1. Open `/signup` and `/register` while signed out and confirm both go to login.
+2. As an administrator, create a synthetic member and confirm their admin-entered password works on the first sign-in.
+3. Use the contact link in the sign-in password note and confirm it opens Contact.
+4. Use **Change password** in **Admin / Users** to set a different password. Check that the old password fails and the replacement works.
+5. Sign in as the member and confirm the admin Users route is inaccessible.
+
+## Member profiles
+
+1. Open **Admin → Users → Create user** and enter the credentials, full profile details and an optional photo before submitting.
+2. Open **Edit profile** on the new member's row. Confirm the details are already saved, update a field, and add or remove a photo.
+3. Use **Save and publish** in the profile editor. Confirm the completed profile becomes visible in member search. Try the same action on an incomplete draft and confirm it stays unpublished.
+4. Sign in as the member and open **My profile**. Check the saved details, status and photos. Confirm there are no edit, upload, delete or submission controls.
+
+## Admin navigation
+
+Open **Dashboard**, **Users**, **Reports**, **Deletion requests**, and **Contact messages** on desktop and mobile. Confirm the dashboard shows the total profile count and each tab opens its corresponding page.
 
 ## Settings and account deletion
 
-1. In Settings, submit a valid password change and verify the new password works on the next login.
+1. Open Settings as a member and confirm it only shows account information and account deletion. The Auth smoke test covers direct password changes against the server.
 2. Submit a deletion request, first canceling once and then confirming it. Verify the request appears in the admin **Deletion requests** page.
 3. Mark the request processed and verify its status and completion time update. Confirm the member account is not silently deleted by this action.
 
@@ -37,6 +48,7 @@ Run these checks against a **local Supabase project** after applying the reposit
 1. On the homepage, choose an age range and enter a city, then submit **Browse profiles**.
 2. Verify navigation to `/app/search` includes `ageMin`, `ageMax`, and `city` query parameters and the search controls show those values.
 3. Verify results respect the selected filters; try submitting without a city and verify only the selected ages are carried over.
+4. Sign in with a draft profile. Confirm **Everyone** returns published profiles of all genders, opening a result shows its details and photo, and gender and location filters narrow the results.
 
 ## Legal pages
 

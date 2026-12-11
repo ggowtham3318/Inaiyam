@@ -9,5 +9,4 @@
 .contactMessageText { white-space: pre-wrap; }
 .inviteCard { margin-top: 24px; max-width: 900px; }.inviteCard h2 { margin: 0 0 6px; }.inviteCard > p { margin: 0 0 16px; }.profileForm { display: grid; gap: 20px; }.profileSection { border-bottom: 1px solid var(--line); display: grid; gap: 14px; padding-bottom: 18px; }.profileSection h3 { font-size: 18px; margin: 0; }.inviteGrid { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }.textareaLabel { display: grid; gap: 7px; font-size: 13px; font-weight: 600; }.textareaLabel textarea { border: 1px solid var(--line); border-radius: 11px; padding: 12px; resize: vertical; }
 .actions { margin-top: 2px; }
-.emailVerifyField, .emailOtpRow { align-items: end; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) auto; }.emailVerifyField .button, .emailOtpRow .button { white-space: nowrap; }.emailOtpRow { grid-column: 1 / -1; }.emailVerified { align-items: center; color: var(--leaf); display: flex; font-size: 13px; font-weight: 700; gap: 5px; min-height: 44px; padding: 0 8px; white-space: nowrap; }
 @media (max-width: 560px) { .inviteGrid { grid-template-columns: 1fr; } }

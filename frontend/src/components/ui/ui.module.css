@@ -23,4 +23,32 @@
 .languageToggle .languageActive { color: var(--maroon); font-weight: 700; }
 .liveStats { align-items: center; color: var(--maroon); display: inline-flex; gap: 8px; }.liveStats strong { font-size: 21px; }.liveStats span { color: var(--ink-soft); font-size: 13px; }
 @keyframes pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: no-preference) {
+  .button:active:not(:disabled) { transform: scale(.97); }
+  .overlay { animation: overlayEnter 140ms ease-out both; }
+  .modal, .toast { animation: feedbackEnter 200ms ease-out both; }
+}
+@keyframes overlayEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes feedbackEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+.scrollableModal { box-sizing: border-box; display: flex; flex-direction: column; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); }
+.scrollableModal .modalHead { flex-shrink: 0; gap: 12px; }
+.scrollableModal .modalHead h3 { min-width: 0; overflow-wrap: anywhere; }
+.scrollableModal .close { flex-shrink: 0; }
+.modalScrollArea { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding-right: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .button:not(:disabled):active { transform: scale(.98); }
+  .modal, .toast { animation: surfaceEnter 170ms ease-out both; }
+}
+@keyframes surfaceEnter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}

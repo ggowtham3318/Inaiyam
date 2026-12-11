@@ -37,19 +37,20 @@ $env:SUPABASE_URL
 $env:SUPABASE_ANON_KEY.Length
 $env:SUPABASE_SERVICE_ROLE_KEY.Length
 powershell -ExecutionPolicy Bypass -File .\tests\rls.ps1
+# For isolated hosted tests, also set RLS_TEST_APP_ORIGIN to a permitted frontend origin.
 ```
 
-To exercise the actual client signup and password-login endpoints, start the local
-stack with migrations through `016_consent_version_v1.sql` applied, set the same
-local environment variables, and run:
-
+To exercise admin provisioning, password login and administrator-only recovery,
+set the same local environment variables and serve the Edge Functions with
+`APP_ALLOWED_ORIGINS=http://localhost:5173` in `supabase/functions/.env`. Run `npx supabase functions serve` in a separate terminal.
 ```powershell
 $env:RLS_TEST_ALLOW_LOCAL = "true"
 powershell -ExecutionPolicy Bypass -File .\tests\auth-smoke.ps1
 ```
 
-The auth smoke test refuses non-loopback URLs and deletes its temporary user when
-it finishes.
+The auth smoke test uses the local Mailpit service on port 54324 to check that
+the Auth recovery endpoint sends no email. It refuses non-loopback URLs and deletes its
+temporary user when it finishes.
 
 ## Migrations
 
@@ -66,7 +67,20 @@ Before launch:
 
 - Authenticate and link the intended Supabase project.
 - Use `npx supabase db push`; never use `db reset` remotely.
-- Enable email confirmations and signup in the Auth dashboard.
+- Keep the email provider enabled for password login. Disable public signup, email confirmations, secure password change reauthentication, and the phone provider in the Auth dashboard.
+- Apply migration 031 and deploy both admin functions together. Retire the prior
+  password-reset Edge Function and keep all password changes on the new admin path.
+- Enable the Send Email hook and select `app.suppress_auth_email` from migration 030.
+  Remove custom password-recovery templates and legacy Auth messaging hooks and
+  providers. The hook suppresses mail from the managed recovery endpoint.
+- On upgrades, rerun the Auth smoke test against an isolated project on the target
+  Auth version. The database guard requires GoTrue to commit password and app
+  metadata updates together. Automatic password hash rewrites can also be blocked
+  by the guard. Check existing representative accounts before enabling a hash or
+  credential encryption migration.
+- Deploy `admin-create-user` and `admin-set-password` and set `APP_ALLOWED_ORIGINS`.
+  Set `ADMIN_CREATE_USER_ALLOWED_ORIGINS` for additional origins that need only
+  the account-creation endpoint.
 - Set minimum password length to 8.
 - Set the production Site URL and redirect URLs.
 - Expose the `app` schema through the API settings.

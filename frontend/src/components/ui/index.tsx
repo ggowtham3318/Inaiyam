@@ -15,7 +15,22 @@ export function RadioCards({ options, name, value, onChange }: { options: { labe
 export function Chip({ children, onRemove }: { children: ReactNode; onRemove?: () => void }) { return <span className={styles.chip}>{children}{onRemove && <button className={styles.close} aria-label="Remove" onClick={onRemove}><X size={13} /></button>}</span> }
 export function Badge({ children }: { children: ReactNode }) { return <span className={styles.badge}><Check size={13} />{children}</span> }
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) { return <section className={`${styles.card} ${className}`}>{children}</section> }
-export function Modal({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) { if (!open) return null; return <div className={styles.overlay} role="presentation" onMouseDown={onClose}><div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="modal-title" onMouseDown={event => event.stopPropagation()}><div className={styles.modalHead}><h3 id="modal-title">{title}</h3><button className={styles.close} aria-label="Close" onClick={onClose}><X /></button></div>{children}</div></div> }
+export function Modal({ title, open, onClose, children, scrollable = false }: {
+  title: string
+  open: boolean
+  onClose: () => void
+  children: ReactNode
+  scrollable?: boolean
+}) {
+  if (!open) return null
+  return <div className={styles.overlay} role="presentation" onMouseDown={onClose}>
+    <div className={scrollable ? `${styles.modal} ${styles.scrollableModal}` : styles.modal}
+      role="dialog" aria-modal="true" aria-labelledby="modal-title" onMouseDown={event => event.stopPropagation()}>
+      <div className={styles.modalHead}><h3 id="modal-title">{title}</h3><button className={styles.close} type="button" aria-label="Close" onClick={onClose}><X /></button></div>
+      {scrollable ? <div className={styles.modalScrollArea}>{children}</div> : children}
+    </div>
+  </div>
+}
 export function Drawer({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) { if (!open) return null; return <div className={`${styles.overlay} ${styles.drawerOverlay}`} onMouseDown={onClose}><aside className={styles.drawer} onMouseDown={event => event.stopPropagation()}><div className={styles.modalHead}><h3>{title}</h3><button className={styles.close} aria-label="Close" onClick={onClose}><X /></button></div>{children}</aside></div> }
 export function Tabs({ tabs, active, onChange }: { tabs: string[]; active: string; onChange: (tab: string) => void }) { return <div className={styles.tabs} role="tablist">{tabs.map(tab => <button key={tab} role="tab" aria-selected={active === tab} className={`${styles.tab} ${active === tab ? styles.activeTab : ''}`} onClick={() => onChange(tab)}>{tab}</button>)}</div> }
 export function Toast({ message, onClose }: { message: string; onClose: () => void }) { return <div className={styles.toast} role="status">{message}<button aria-label="Dismiss" onClick={onClose}><CircleX size={17} /></button></div> }

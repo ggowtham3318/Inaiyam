@@ -1,11 +1,5 @@
 import { requireSupabase } from './userData'
 
-export type AdminStats = {
-  total_profiles: number
-  pending_profiles: number
-  open_reports: number
-}
-
 export type AdminUser = { user_id: string; email: string; status: string; created_at: string }
 export type AdminUserProfile = {
   profile_id: string
@@ -24,16 +18,15 @@ export type AdminUserProfile = {
   about_me: string | null
   partner_preferences: string
 }
-export type PendingProfile = { id: string; user_id: string; display_name: string | null; status: string; city: string | null; created_at: string }
 export type AdminReport = { id: string; reporter_user_id: string; reported_user_id: string; category: string; description: string; status: string; resolution_notes: string | null; created_at: string }
 export type AdminDeletionRequest = { id: string; user_id: string; status: string; reason: string | null; requested_at: string; completed_at: string | null }
 export type AdminContactMessage = { id: string; name: string; email: string; message: string; created_at: string; handled_at: string | null }
 export type CmsPage = { id: string; slug: string; title: string; content: string; status: 'draft' | 'published' | 'archived'; updated_at: string }
 export type CmsStory = { id: string; title: string; story: string; image_path: string | null; is_published: boolean; updated_at: string }
-export async function getAdminStats() {
+export async function getAdminProfileCount() {
   const { data, error } = await requireSupabase().rpc('admin_dashboard_stats')
   if (error) throw error
-  return data as AdminStats
+  return Number(data.total_profiles)
 }
 
 export async function getAdminUsers() {
@@ -89,12 +82,6 @@ export async function deleteAdminUser(userId: string) {
   if (data?.error) throw new Error(data.error === 'USER_NOT_FOUND' ? 'User account not found.' : data.error === 'CANNOT_DELETE_ADMIN' ? 'Administrator accounts cannot be deleted here.' : 'Unable to permanently delete this account.')
 }
 
-export async function getPendingProfiles() {
-  const { data, error } = await requireSupabase().rpc('admin_list_pending_profiles')
-  if (error) throw error
-  return (data ?? []) as PendingProfile[]
-}
-
 export async function setProfileStatus(profileId: string, status: 'approved' | 'rejected' | 'suspended' | 'deleted', reason?: string) {
   const { error } = await requireSupabase().rpc('admin_set_profile_status', { p_profile_id: profileId, p_status: status, p_reason: reason || null })
   if (error) throw error
@@ -111,8 +98,8 @@ export async function updateReport(id: string, status: 'reviewing' | 'resolved' 
     status,
     resolution_notes: resolutionNotes || null,
     resolved_at: status === 'resolved' || status === 'dismissed' ? new Date().toISOString() : null,
-  }).eq('id', id)
-  if (error) throw error
+  }).eq('id', id).select('id').single()
+  if (error) throw new Error(error.message)
 }
 
 export async function getDeletionRequests() {
@@ -122,8 +109,8 @@ export async function getDeletionRequests() {
 }
 
 export async function completeDeletionRequest(id: string, reviewerId: string) {
-  const { error } = await requireSupabase().from('account_deletion_requests').update({ status: 'completed', completed_at: new Date().toISOString(), reviewed_by: reviewerId }).eq('id', id)
-  if (error) throw error
+  const { error } = await requireSupabase().from('account_deletion_requests').update({ status: 'completed', completed_at: new Date().toISOString(), reviewed_by: reviewerId }).eq('id', id).select('id').single()
+  if (error) throw new Error(error.message)
 }
 
 export async function getAdminContactMessages() {
@@ -133,8 +120,8 @@ export async function getAdminContactMessages() {
 }
 
 export async function markContactMessageHandled(id: string, staffId: string) {
-  const { error } = await requireSupabase().from('contact_messages').update({ handled_at: new Date().toISOString(), handled_by: staffId }).eq('id', id)
-  if (error) throw error
+  const { error } = await requireSupabase().from('contact_messages').update({ handled_at: new Date().toISOString(), handled_by: staffId }).eq('id', id).select('id').single()
+  if (error) throw new Error(error.message)
 }
 
 export async function getCmsPages() {
