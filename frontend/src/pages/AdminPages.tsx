@@ -42,10 +42,6 @@ export function AdminDashboardPage() {
   </section>
 }
 
-function profileStatusLabel(status: string) {
-  return status === 'pending_review' ? 'Unpublished' : status.replaceAll('_', ' ')
-}
-
 export function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUser[]>([]); const [query, setQuery] = useState(''); const [loading, setLoading] = useState(true); const [error, setError] = useState('')
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null); const [deletingUser, setDeletingUser] = useState<AdminUser | null>(null); const [actionBusy, setActionBusy] = useState(false); const [actionError, setActionError] = useState('')
@@ -53,8 +49,8 @@ export function AdminUsersPage() {
   async function loadUsers() { setLoading(true); setError(''); try { setUsers(await getAdminUsers()) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load users.') } finally { setLoading(false) } }
   useEffect(() => { void loadUsers() }, [])
   async function deleteUser() { if (!deletingUser) return; setActionBusy(true); setActionError(''); try { await deleteAdminUser(deletingUser.user_id); setDeletingUser(null); await loadUsers() } catch (cause) { setActionError(cause instanceof Error ? cause.message : 'Unable to delete this profile.') } finally { setActionBusy(false) } }
-  const filtered = users.filter(user => `${user.email} ${profileStatusLabel(user.status)}`.toLowerCase().includes(query.toLowerCase()))
-  return <section className={styles.page}><span className={styles.eyebrow}>Community oversight</span><h1>Users</h1><AdminCreateUserForm onCreated={loadUsers} /><div className={styles.toolbar}><Input aria-label="Search users" placeholder="Search email or status" value={query} onChange={event => setQuery(event.target.value)} /><Button variant="ghost" icon={<RefreshCw size={16} />} onClick={() => void loadUsers()}>Refresh</Button></div><AdminState loading={loading} error={error}>{filtered.length ? <div className={styles.tableWrap}><table><thead><tr><th>Email</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>{filtered.map(user => <tr key={user.user_id}><td>{user.email}</td><td><span className={styles.status}>{profileStatusLabel(user.status)}</span></td><td>{new Date(user.created_at).toLocaleDateString()}</td><td><div className={styles.actions}><Button variant="ghost" icon={<Pencil size={14} />} onClick={() => setEditingUser(user)}>Edit profile</Button><Button variant="ghost" icon={<KeyRound size={14} />} onClick={() => setPasswordUser(user)}>Change password</Button><Button variant="secondary" icon={<Trash2 size={14} />} onClick={() => { setActionError(''); setDeletingUser(user) }}>Delete</Button></div></td></tr>)}</tbody></table></div> : <Card><EmptyState title="No users match this search" /></Card>}</AdminState>
+  const filtered = users.filter(user => user.email.toLowerCase().includes(query.trim().toLowerCase()))
+  return <section className={styles.page}><span className={styles.eyebrow}>Community oversight</span><h1>Users</h1><AdminCreateUserForm onCreated={loadUsers} /><div className={styles.toolbar}><Input aria-label="Search users" placeholder="Search by email" value={query} onChange={event => setQuery(event.target.value)} /><Button variant="ghost" icon={<RefreshCw size={16} />} onClick={() => void loadUsers()}>Refresh</Button></div><AdminState loading={loading} error={error}>{filtered.length ? <div className={styles.tableWrap}><table><thead><tr><th>Email</th><th>Joined</th><th>Actions</th></tr></thead><tbody>{filtered.map(user => <tr key={user.user_id}><td>{user.email}</td><td>{new Date(user.created_at).toLocaleDateString()}</td><td><div className={styles.actions}><Button variant="ghost" icon={<Pencil size={14} />} onClick={() => setEditingUser(user)}>Edit profile</Button><Button variant="ghost" icon={<KeyRound size={14} />} onClick={() => setPasswordUser(user)}>Change password</Button><Button variant="secondary" icon={<Trash2 size={14} />} onClick={() => { setActionError(''); setDeletingUser(user) }}>Delete</Button></div></td></tr>)}</tbody></table></div> : <Card><EmptyState title="No users match this search" /></Card>}</AdminState>
     {editingUser && <AdminProfileEditor key={editingUser.user_id} user={editingUser} onClose={() => setEditingUser(null)} onSaved={loadUsers} />}
     {passwordUser && <AdminSetPasswordForm user={passwordUser} onClose={() => setPasswordUser(null)} />}
     <Modal title="Permanently delete user?" open={Boolean(deletingUser)} onClose={() => setDeletingUser(null)}><p>This permanently deletes <strong>{deletingUser?.email}</strong>, their profile, and related account data. This action cannot be undone.</p>{actionError && <p className={styles.error} role="alert">{actionError}</p>}<div className={styles.actions}><Button variant="secondary" onClick={() => setDeletingUser(null)}>Cancel</Button><Button variant="primary" onClick={() => void deleteUser()} disabled={actionBusy}>{actionBusy ? 'Deleting…' : 'Delete permanently'}</Button></div></Modal>
@@ -111,7 +107,7 @@ function AdminCreateUserForm({ onCreated }: { onCreated: () => Promise<void> }) 
     setCreating(true)
     try {
       const payload = new FormData()
-      payload.set('details', JSON.stringify({ email, password, profile: form }))
+      payload.set('details', JSON.stringify({ email, password, profile: form, publish_profile: true }))
       if (photo) payload.set('photo', photo)
       const { data, error: requestError } = await requireSupabase().functions.invoke('admin-create-user', { body: payload })
       const body = requestError?.context instanceof Response
@@ -133,7 +129,9 @@ function AdminCreateUserForm({ onCreated }: { onCreated: () => Promise<void> }) 
       if (requestError || body?.error || body?.ok !== true) throw new Error('Unable to create this user. Check the account details and try again.')
 
       if (body.profile_saved !== true) throw new Error('The account was created, but its profile could not be confirmed. Refresh the user list before retrying.')
-      setNotice(`Account and profile created for ${email}. Share the sign-in details personally with the member.`)
+      setNotice(body.profile_published === true
+        ? `Account created for ${email}. The profile is visible to other members.`
+        : `Account created for ${email}. Use Edit profile → Save and publish to make it visible to other members.`)
       setForm(emptyAdminProfile)
       setEmailInput('')
       setPhoto(null)
@@ -151,7 +149,7 @@ function AdminCreateUserForm({ onCreated }: { onCreated: () => Promise<void> }) 
   }
   return <Card className={styles.inviteCard}>
     <h2>Create user</h2>
-    <p className={styles.muted}>Enter the account and full profile details. The profile is saved as a draft.</p>
+    <p className={styles.muted}>Create an account and publish its profile so other members can find it.</p>
     <form className={styles.profileForm} onSubmit={event => void submit(event)}>
       <AdminProfileFields profile={form} statuses={statuses} busy={creating} required update={update}
         credentials={<Input label="Email address" type="email" autoComplete="email" maxLength={254} disabled={creating} value={emailInput} onChange={event => setEmailInput(event.target.value)} required />} />
@@ -167,7 +165,7 @@ function AdminCreateUserForm({ onCreated }: { onCreated: () => Promise<void> }) 
       </section>
       {(lookupError || error) && <p className={styles.error} role="alert">{lookupError || error}</p>}
       {notice && <p className={styles.success} role="status">{notice}</p>}
-      <div className={styles.actions}><Button type="submit" disabled={creating || !statuses.length}>{creating ? 'Creating account?' : 'Create user'}</Button></div>
+      <div className={styles.actions}><Button type="submit" disabled={creating || !statuses.length}>{creating ? 'Creating account…' : 'Create and publish'}</Button></div>
     </form>
   </Card>
 }

@@ -21,7 +21,7 @@ member accounts with `admin-create-user` and changes member passwords with
 ```ts
 await supabase.auth.signInWithPassword({ email, password })
 const details = new FormData()
-details.set('details', JSON.stringify({ email, password, profile }))
+details.set('details', JSON.stringify({ email, password, profile, publish_profile: true }))
 if (photo) details.set('photo', photo)
 await supabase.functions.invoke('admin-create-user', { body: details })
 await supabase.functions.invoke('admin-set-password', {
@@ -30,12 +30,14 @@ await supabase.functions.invoke('admin-set-password', {
 ```
 
 Both functions verify the caller's session and administrator role. They use the
-service-role key inside the Edge Runtime. **Create user** collects sign-in
+service-role key inside the Edge Runtime. **Create and publish** collects sign-in
 credentials and the full profile before submission. The function confirms the
-account, saves the draft and preferences, and attaches an optional photo before
-returning success. It cleans up the new account and file when provisioning fails.
-Migration 032 is required for the photo action. **Edit profile** changes the
-profile of an existing member. Share sign-in details directly with the member.
+account, saves the profile and preferences, attaches an optional photo, and
+publishes the completed profile when `publish_profile` is true. The response
+reports the result in `profile_published`. Requests without the flag save a draft.
+The function cleans up the new account and file when provisioning fails.
+Migrations 032 and 033 support the photo and publishing actions. To make an
+existing draft visible, use **Edit profile** and **Save and publish**.
 
 `admin-set-password` returns `{ ok: true }` after replacing a member password. A
 database guard rejects direct member password updates and requires a fresh

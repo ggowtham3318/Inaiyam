@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../app/AuthContext'
 import { Card, EmptyState, Skeleton } from '../components/ui'
 import { getMaritalStatuses, getOwnProfile, getProfilePhotos, requireSupabase } from '../lib/userData'
@@ -47,7 +46,6 @@ export function MyProfilePage() {
   return <section>
     <div className={styles.profileHeader}><div><span className={styles.eyebrow}>Your story</span><h1>My profile</h1><p className={styles.lead}>Contact the administrator to update your profile.</p></div></div>
     <Card className={styles.formCard}>
-      <div className={styles.statusRow}><span>Status: <strong>{String(profile.status).replace('_', ' ')}</strong></span>{profile.status === 'approved' && <span className={styles.verified}><CheckCircle2 size={16} /> Verified</span>}</div>
       {profile.status === 'rejected' && profile.rejection_reason && <p className={styles.rejection}><strong>Changes requested:</strong> {profile.rejection_reason}</p>}
       <div className={styles.profileForm}>
         <ProfileValues title="Basic information" fields={[

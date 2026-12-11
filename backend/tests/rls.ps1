@@ -160,6 +160,29 @@ try {
   $lookupResult = Call-Api "GET" "/rest/v1/lookup_marital_statuses?select=id&is_active=eq.true&limit=1" $null $null
   $maritalStatusId = @($lookupResult.Data)[0].id
   Check "active marital status lookup available" ($lookupResult.Status -eq 200 -and -not [string]::IsNullOrWhiteSpace($maritalStatusId))
+  $visibleCity = "Test city $run"
+  $publishOnCreate = @{
+    email = "rls-test-published-$run@example.com"; password = $password; publish_profile = $true
+    profile = @{
+      display_name = "Published Test Member"; gender = "female"; date_of_birth = "1990-01-01"
+      marital_status_id = $maritalStatusId; city = $visibleCity; state = "Tamil Nadu"; country = "India"
+      occupation = "Engineer"; full_address = "Synthetic private address"
+      about_me = "A complete synthetic member profile created to verify visibility."
+      partner_preferences = "Values kindness and honest communication."
+    }
+  }
+  $published = Call-Api "POST" "/functions/v1/admin-create-user" $users["admin"].Token $publishOnCreate $null
+  if ($published.Data.user_id) { $users["published"] = [pscustomobject]@{ Id = $published.Data.user_id } }
+  Check "administrator can create and publish a complete profile in one action" ($published.Status -eq 200 -and $published.Data.profile_published -eq $true)
+  if ($published.Data.user_id) {
+    $createdProfile = Call-Api "GET" "/rest/v1/profiles?user_id=eq.$($published.Data.user_id)&select=id,status" $serviceKey $null
+    $createdProfileId = @($createdProfile.Data)[0].id
+    $discovered = Call-Api "POST" "/rest/v1/rpc/search_profiles" $users["userA"].Token @{ p_city = $visibleCity }
+    Check "another member can discover the newly published profile" ($discovered.Status -eq 200 -and @($discovered.Data.id) -contains $createdProfileId)
+    $detail = Call-Api "POST" "/rest/v1/rpc/get_profile_detail" $users["userB"].Token @{ p_profile_id = $createdProfileId }
+    Check "another member can open the newly published profile" ($detail.Status -eq 200 -and $detail.Data.id -eq $createdProfileId)
+    Check "published profile detail omits the private address" (-not ($detail.Data.PSObject.Properties.Name -contains "full_address"))
+  }
   foreach ($name in @("userA", "userB", "userC")) {
     $response = Call-Api "GET" "/rest/v1/profiles?user_id=eq.$($users[$name].Id)&select=id,status" $serviceKey $null
     $profile = @($response.Data)[0]

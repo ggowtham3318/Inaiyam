@@ -4,36 +4,68 @@ import { Heart, Search, Sparkles, UserRound } from 'lucide-react'
 import { useAuth } from '../app/AuthContext'
 import { BRAND_NAME } from '../app/branding'
 import { Card, Button, Modal, Skeleton } from '../components/ui'
-import { getOwnProfile, requireSupabase } from '../lib/userData'
+import { requireSupabase } from '../lib/userData'
+import uiStyles from '../components/ui/ui.module.css'
 import styles from './app-pages.module.css'
 
 export function UserDashboard() {
   const { user } = useAuth()
-  const [profile, setProfile] = useState<Record<string, unknown> | null>(null)
+  const userId = user?.id
   const [counts, setCounts] = useState({ saved: 0, received: 0, sent: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   useEffect(() => {
-    if (!user) return
+    if (!userId) return
     const client = requireSupabase()
     void Promise.all([
-      getOwnProfile(user.id),
-      client.from('shortlists').select('shortlisted_profile_id', { count: 'exact', head: true }).eq('user_id', user.id),
-      client.from('interests').select('id', { count: 'exact', head: true }).eq('receiver_user_id', user.id),
-      client.from('interests').select('id', { count: 'exact', head: true }).eq('sender_user_id', user.id),
-    ]).then(([ownProfile, saved, received, sent]) => {
+      client.from('shortlists').select('shortlisted_profile_id', { count: 'exact', head: true }).eq('user_id', userId),
+      client.from('interests').select('id', { count: 'exact', head: true }).eq('receiver_user_id', userId),
+      client.from('interests').select('id', { count: 'exact', head: true }).eq('sender_user_id', userId),
+    ]).then(([saved, received, sent]) => {
       const queryError = [saved.error, received.error, sent.error].find(Boolean)
       if (queryError) throw queryError
-      setProfile(ownProfile as Record<string, unknown> | null)
       setCounts({ saved: saved.count ?? 0, received: received.count ?? 0, sent: sent.count ?? 0 })
     }).catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to load your dashboard.')).finally(() => setLoading(false))
-  }, [user])
-  if (loading) return <section><Skeleton height={38} width="60%" /><Skeleton height={22} width="45%" /><div className={styles.cards}>{[1, 2, 3].map(item => <Card key={item}><Skeleton height={32} /><Skeleton height={80} /></Card>)}</div></section>
+  }, [userId])
+  if (loading) return <section><Skeleton height={38} width="60%" /><Skeleton height={22} width="45%" /><div className={styles.statCards}>{[1, 2, 3].map(item => <Card key={item}><Skeleton height={32} /><Skeleton height={80} /></Card>)}</div></section>
   if (error) return <section><h1>Welcome to {BRAND_NAME}</h1><Card className={styles.dashboardError}><p role="alert">{error}</p></Card></section>
-  const fields = ['display_name', 'date_of_birth', 'city', 'state', 'occupation', 'about_me'].filter(field => profile?.[field]).length
-  const completion = Math.round((fields / 6) * 100)
-  const status = String(profile?.status || 'draft')
-  return <section><div className={styles.dashboardHeading}><div><h1>Welcome to {BRAND_NAME}</h1><p className={styles.lead}>Take one thoughtful step at a time toward a meaningful introduction.</p></div><span className={`${styles.statusPill} ${styles[`status${status}`]}`}>{status.replace('_', ' ')}</span></div><div className={styles.dashboardGrid}><Card className={styles.nextAction}><div className={styles.cardIcon}><Sparkles /></div><div><span className={styles.cardKicker}>Your next step</span><h2>{completion < 100 ? 'View your profile' : 'Explore thoughtful matches'}</h2><p>{completion < 100 ? `${completion}% complete. Contact the administrator to update your details.` : 'Your profile is ready. Discover people whose values and plans feel aligned.'}</p><Button><Link className={styles.buttonLink} to={completion < 100 ? '/app/profile' : '/app/search'}>{completion < 100 ? 'View profile' : 'Explore matches'}</Link></Button></div><div className={styles.progress}><strong>{completion}%</strong><div><i style={{ width: `${completion}%` }} /></div></div></Card><div className={styles.statCards}><Card><Heart className={styles.icon} /><strong>{counts.saved}</strong><span>Saved profiles</span><Link to="/app/shortlist">View shortlist</Link></Card><Card><UserRound className={styles.icon} /><strong>{counts.received}</strong><span>Received interests</span><Link to="/app/interests">Review interests</Link></Card><Card><Search className={styles.icon} /><strong>{counts.sent}</strong><span>Sent interests</span><Link to="/app/interests">See activity</Link></Card></div></div></section>
+  const activity = [
+    { Icon: Heart, count: counts.saved, label: 'Saved profiles', link: 'View shortlist', to: '/app/shortlist' },
+    { Icon: UserRound, count: counts.received, label: 'Received interests', link: 'Review interests', to: '/app/interests' },
+    { Icon: Search, count: counts.sent, label: 'Sent interests', link: 'View sent interests', to: '/app/interests?tab=sent' },
+  ]
+
+  return (
+    <section>
+      <header className={styles.dashboardHeading}>
+        <h1>Welcome to {BRAND_NAME}</h1>
+        <p className={styles.lead}>Find matches, review interests, and revisit your saved profiles.</p>
+      </header>
+      <Card className={styles.nextAction}>
+        <span className={styles.cardIcon}><Sparkles aria-hidden="true" /></span>
+        <div>
+          <h2>Explore matches</h2>
+          <p>Browse member profiles and find people whose values and plans feel aligned.</p>
+          <div className={styles.dashboardActions}>
+            <Link className={`${uiStyles.button} ${uiStyles.primary} ${styles.buttonLink}`} to="/app/search">Explore matches</Link>
+            <Link className={`${uiStyles.button} ${uiStyles.secondary} ${styles.buttonLink}`} to="/app/profile">View my profile</Link>
+          </div>
+        </div>
+      </Card>
+      <div className={styles.statCards}>
+        {activity.map(({ Icon, count, label, link, to }) => (
+          <Card className={styles.statCard} key={label}>
+            <span className={styles.cardIcon}><Icon size={20} aria-hidden="true" /></span>
+            <div className={styles.statDetails}>
+              <h2>{label}</h2>
+              <strong>{count.toLocaleString()}</strong>
+              <Link to={to}>{link}</Link>
+            </div>
+          </Card>
+        ))}
+      </div>
+    </section>
+  )
 }
 export function SettingsPage() {
   const { user } = useAuth()

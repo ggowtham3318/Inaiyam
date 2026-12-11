@@ -12,10 +12,10 @@ Run these checks against a **local Supabase project** after applying all reposit
 
 ## Member profiles
 
-1. Open **Admin → Users → Create user** and enter the credentials, full profile details and an optional photo before submitting.
-2. Open **Edit profile** on the new member's row. Confirm the details are already saved, update a field, and add or remove a photo.
-3. Use **Save and publish** in the profile editor. Confirm the completed profile becomes visible in member search. Try the same action on an incomplete draft and confirm it stays unpublished.
-4. Sign in as the member and open **My profile**. Check the saved details, status and photos. Confirm there are no edit, upload, delete or submission controls.
+1. Open **Admin → Users** and enter the credentials, full profile details and an optional photo. Select **Create and publish**.
+2. Sign in with a different member account and confirm the new profile appears in Discover, opens, and shows its photo if one was added.
+3. Open **Edit profile** on the new member's row as an admin. Confirm the details are saved, update a field, and add or remove a photo. For an existing draft, use **Save and publish** and confirm an incomplete draft stays private.
+4. Sign in as the new member and open **My profile**. Check the saved details and photos. Confirm there are no edit, upload, delete or submission controls.
 
 ## Admin navigation
 

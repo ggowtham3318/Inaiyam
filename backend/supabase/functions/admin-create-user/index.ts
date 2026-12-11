@@ -26,6 +26,7 @@ Deno.serve(adminRequest(async (request, origin, caller, admin, callerId) => {
     return respond({ error: "INVALID_USER_DETAILS" }, 400, origin);
   }
   const details = body?.profile;
+  const publishProfile = body?.publish_profile === true;
   const email = text(body?.email).toLowerCase();
   const displayName = text(details?.display_name ?? body?.display_name);
   const gender = details?.gender ?? body?.gender;
@@ -44,7 +45,7 @@ Deno.serve(adminRequest(async (request, origin, caller, admin, callerId) => {
   const address = text(details?.full_address);
   const introduction = text(details?.about_me);
   const preferences = text(details?.partner_preferences);
-  if (multipart || details !== undefined) {
+  if (multipart || details !== undefined || publishProfile) {
     const validText = [[displayName, 2, 100], [city, 2, 100], [state, 2, 100], [country, 1, 100],
       [occupation, 2, 200], [address, 10, 1000], [introduction, 30, 5000], [preferences, 10, 2000]] as const;
     if (!validBirthDate(dob) || (mobile && !/^\+91[6-9]\d{9}$/.test(mobile)) ||
@@ -109,7 +110,13 @@ Deno.serve(adminRequest(async (request, origin, caller, admin, callerId) => {
       });
       if (attachError) throw new Error(attachError.code ?? "PHOTO_ATTACH_FAILED");
     }
-    return respond({ ok: true, user_id: user.id, profile_saved: true }, 200, origin);
+    if (publishProfile) {
+      const { error: publishError } = await caller.rpc("admin_set_profile_status", {
+        p_profile_id: profileId, p_status: "approved",
+      });
+      if (publishError) throw new Error(publishError.code ?? "PROFILE_PUBLISH_FAILED");
+    }
+    return respond({ ok: true, user_id: user.id, profile_saved: true, profile_published: publishProfile }, 200, origin);
   } catch (cause) {
     console.error("admin-create-user profile provisioning failed", cause instanceof Error ? cause.message : "UNKNOWN");
     const fileCleanup = photoPath ? await bucket.remove([photoPath]).catch(() => ({ error: true })) : null;
